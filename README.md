@@ -64,7 +64,7 @@ Use `--config` to choose another TOML file. The [direct-text example](configs/ge
 
 The [package guide](oaimathdistill/README.md#mathematical-data-generation) documents inputs, methods, editable prompts, review, trajectories, and resumption.
 
-The [Terra dataset](datasets/README.md) contains 11,041 training examples and documents the pinned source, Batch settings, and offline request preparation for that release.
+The [Terra datasets](datasets/README.md) include 11,041 solution examples and a mixed archive with those solutions and 11,171 review examples. The release guide records the task distribution, source revision, Batch settings, and offline reproduction steps.
 
 To preserve available native source files as separate text bundles:
 
