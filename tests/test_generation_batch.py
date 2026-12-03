@@ -16,7 +16,7 @@ class SeedTests(Fixture):
         plan = Plan(self.config(['reading', 'proof_repair'], two_sources=False))
         backend = FakeBackend()
         summary = self.execute(plan, backend)
-        self.assertEqual(summary['call_attempts'], 5)
+        self.assertEqual(summary['call_attempts'], 4)
         seeds = []
         for line in (plan.output / 'traces.jsonl').read_text().splitlines():
             trace = json.loads(line)
@@ -41,29 +41,29 @@ class SeedTests(Fixture):
                 self.assertNotIn(seed, json.dumps(row['messages']))
         before = (plan.output / 'traces.jsonl').read_bytes()
         with patch('oaimathdistill.generation.context.secrets.token_hex', side_effect=AssertionError('No seed on resume')):
-            self.assertEqual(self.execute(plan, backend)['call_attempts'], 5)
-        self.assertEqual(len(backend.calls), 5)
+            self.assertEqual(self.execute(plan, backend)['call_attempts'], 4)
+        self.assertEqual(len(backend.calls), 4)
         self.assertEqual(before, (plan.output / 'traces.jsonl').read_bytes())
 
-    def test_retry_uses_a_new_seed_and_reuses_the_completed_draft_seed(self):
+    def test_review_retry_uses_a_new_seed_and_reuses_the_joint_construction_seed(self):
         plan = Plan(self.config(['proof_repair'], two_sources=False))
-        backend = FakeBackend(fail_stage='repair')
+        backend = FakeBackend(fail_stage='review_0')
         self.assertEqual(self.execute(plan, backend)['job_statuses'], {'failed': 1})
         stages = plan.output / 'jobs' / plan.jobs[0]['id'] / 'steps'
-        draft = json.loads((stages / 'draft/checkpoint.json').read_text())
-        failed = stages / 'repair/attempt-001/request.json'
+        generated = json.loads((stages / 'generate/checkpoint.json').read_text())
+        failed = stages / 'review_0/attempt-001/request.json'
         failed_bytes = failed.read_bytes()
         failed_seed = json.loads(failed_bytes)['random_seed']
         backend.fail_stage = None
         self.assertEqual(self.execute(plan, backend, retry_failed=True)['exported'], 1)
-        retried = json.loads((stages / 'repair/attempt-002/request.json').read_text())
+        retried = json.loads((stages / 'review_0/attempt-002/request.json').read_text())
         self.assertNotEqual(failed_seed, retried['random_seed'])
         self.assertEqual(failed_bytes, failed.read_bytes())
-        self.assertEqual(draft, json.loads((stages / 'draft/checkpoint.json').read_text()))
+        self.assertEqual(generated, json.loads((stages / 'generate/checkpoint.json').read_text()))
         row = json.loads((plan.output / 'train.jsonl').read_text())
-        self.assertEqual(row['meta']['generation_seeds'], {
-            'draft': draft['random_seed'], 'repair': retried['random_seed']})
-        self.assertEqual(len(backend.calls), 4)
+        self.assertEqual(row['meta']['generation_seeds'], {'generate': generated['random_seed']})
+        self.assertEqual(row['meta']['review_seed'], retried['random_seed'])
+        self.assertEqual(len(backend.calls), 3)
 
     def test_seed_leaks_are_rejected_before_checkpoint_and_can_be_retried(self):
         plan = Plan(self.config(['reading'], two_sources=False))
@@ -203,7 +203,7 @@ class ManifestTests(Fixture):
                 SourceLoader(self.root, self.root / 'math').load_many(self.spec(limit=1))
         self.manifest.write_text(json.dumps(original))
         for options in [{'offset': True}, {'offset': -1}, {'limit': 0}, {'limit': True}, {'limit': 5},
-                        {'offset': 4}, {'mode': 'agent'}, {'ranges': [[1, 2]]}]:
+                        {'offset': 4}, {'mode': 'unsupported'}, {'ranges': [[1, 2]]}]:
             with self.subTest(options=options), self.assertRaises(ValueError):
                 SourceLoader(self.root, self.root / 'math').load_many(self.spec(**options))
 
@@ -229,7 +229,7 @@ class ManifestTests(Fixture):
         self.assertTrue(all(j['params']['count'] == 1 for j in plan.jobs))
         preview = plan.preview(include_prompts=False)
         self.assertEqual(preview['overview']['candidate_limit'], 12)
-        self.assertEqual(preview['overview']['maximum_calls_before_retries'], 26)
+        self.assertEqual(preview['overview']['maximum_calls_before_retries'], 24)
         self.assertFalse(plan.output.exists())
 
     def test_manifest_is_fingerprinted_and_rechecked_before_calls(self):

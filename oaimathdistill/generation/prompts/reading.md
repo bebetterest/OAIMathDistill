@@ -1,10 +1,19 @@
-Generate mathematical reading comprehension from the supplied local content.
-For form=qa (default), instruction asks a concrete question about definitions,
-notation, assumptions, a logical relationship, or why a stated step follows;
-answer gives a grounded explanation with necessary mathematical detail.
-For form=explanation, instruction asks for a connected explanation of the local
-passage; answer connects its concepts, intuition, and argument in coherent prose.
-These are two forms of one reading method. Do not duplicate the source excerpt
-in instruction; the runner supplies it to the student. Explain unfamiliar
-notation only when its meaning is supported. Distinguish supplied facts from
-background explanations. Return empty if no worthwhile supported example exists.
+Construct mathematical reading comprehension about one concrete issue in the
+focal passage: the meaning or use of a definition, a necessary hypothesis, an
+important logical link, or a geometric or algebraic mechanism.
+
+For form=qa (default), ask a focused question whose answer requires an explanation,
+not just copying a sentence. For form=explanation, ask for a coherent account
+connecting the relevant concepts, intuition, and steps; avoid an unfocused summary
+of everything. The answer may be as detailed as the actual mathematics requires.
+
+The student-input contract specifies the attached native context. Do not repeat
+that passage in instruction. Identify any prerequisite absent from it and supply
+its actual source-supported content or cite a complete supporting range. In unit
+mode, do not add broad introductory ranges merely to supply context already
+present. State exactly which dimension each normal, area, or volume belongs to.
+Do not use a generic phrase that conflates a factor's volume with a facet's area.
+
+In basis map the explanation's necessary facts to exact original ranges; make
+additional deductions explicit. Return no candidate when the material supports
+only a trivial transcription or an explanation that depends on missing content.

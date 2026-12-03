@@ -5,15 +5,13 @@ import copy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import threading
 import time
 import unittest
 from unittest.mock import patch
 
-from oaimathdistill.generation.backends import BackendError, ChatBackend, CodexBackend
+from oaimathdistill.generation.backends import BackendError, ChatBackend
 from oaimathdistill.generation.context import Context
 from oaimathdistill.generation.core import RESULT_SCHEMA, REVIEW_SCHEMA, file_hash, text_hash, validate_result
 from oaimathdistill.generation.methods import load_methods
@@ -54,8 +52,6 @@ def http_fixture(body, code=200):
 
 
 class FakeBackend:
-    supports_files = True
-
     def __init__(self, *, empty=False, review="passed", fail_stage=None):
         self.calls = []
         self.empty, self.review, self.fail_stage = empty, review, fail_stage
@@ -107,9 +103,11 @@ source_root = "math"
 [run]
 output = "runs/test"
 concurrency = 1
+artifacts = "files"
 [backends.fixture]
-kind = "codex"
-command = ["codex"]
+kind = "chat"
+base_url = "https://models.example.invalid/v1"
+model = "fixture"
 timeout = 10
 [generation]
 backend = "fixture"
@@ -121,8 +119,8 @@ ranges = [[1, 2]]
 '''
         if two_sources:
             text += '''[[sources]]
-id = "agent"
-mode = "agent"
+id = "second_fragment"
+mode = "fragment"
 path = "math/preprints/selected/main.tex"
 '''
         for number, method in enumerate(methods or list(load_methods())):
@@ -136,14 +134,12 @@ params = {{count = 1, form = "{form}"}}
         return path
 
     def execute(self, plan, backend, *, retry_failed=False):
-        with patch("oaimathdistill.generation.runner.make_backend", return_value=backend), patch(
-            "oaimathdistill.generation.runner.subprocess.run", return_value=subprocess.CompletedProcess([], 0, "fixture CLI", "")
-        ):
+        with patch("oaimathdistill.generation.runner.make_backend", return_value=backend):
             return run(plan, retry_failed=retry_failed)
 
     def api_config(self, url, *, literal=False):
         config = self.config(["reading"], two_sources=False)
-        text = config.read_text().replace('[backends.fixture]\nkind = "codex"\ncommand = ["codex"]',
+        text = config.read_text().replace('[backends.fixture]\nkind = "chat"\nbase_url = "https://models.example.invalid/v1"\nmodel = "fixture"',
             f'[backends.fixture]\nkind = "chat"\nbase_url = "{url}"\nmodel = "generation-fixture"')
         if literal:
             text = text.replace('path = "math/preprints/selected/main.tex"\nranges = [[1, 2]]',
@@ -159,7 +155,7 @@ backend = "review_api"
 
 
 class GenerationTests(Fixture):
-    def test_all_methods_both_inputs_and_reading_forms(self):
+    def test_all_methods_multiple_fragments_and_reading_forms(self):
         config = self.config([*load_methods(), "reading"])
         before = file_hash(self.paper)
         plan, backend = Plan(config), FakeBackend()
@@ -167,6 +163,7 @@ class GenerationTests(Fixture):
         self.assertEqual(summary["jobs"], 14)
         self.assertEqual(summary["candidates"], 14)
         self.assertEqual(summary["job_statuses"], {"completed": 14})
+        self.assertEqual(summary["call_attempts"], 28)
         rows = [json.loads(line) for line in (plan.output / "train.jsonl").read_text().splitlines()]
         self.assertTrue(any(row["meta"]["params"]["form"] == "explanation" for row in rows))
         self.assertEqual(before, file_hash(self.paper))
@@ -182,7 +179,7 @@ class GenerationTests(Fixture):
         self.assertEqual(len(backend.calls), old_calls)
         self.assertEqual(export_run(plan.output), summary)
 
-    def test_empty_is_success_skips_repair_and_review(self):
+    def test_empty_is_success_skips_review(self):
         plan, backend = Plan(self.config()), FakeBackend(empty=True)
         summary = self.execute(plan, backend)
         self.assertEqual(summary["job_statuses"], {"empty": 12})
@@ -191,9 +188,12 @@ class GenerationTests(Fixture):
         self.assertTrue(all(schema != REVIEW_SCHEMA for _, schema in backend.calls))
         self.assertFalse((plan.output / "train.jsonl").read_text())
 
-    def test_repair_resumes_draft_after_later_failure(self):
+    def test_repair_resumes_joint_construction_after_review_failure(self):
         plan = Plan(self.config(["proof_repair"], two_sources=False))
-        backend = FakeBackend(fail_stage="repair")
+        request = plan.preview()["jobs"][0]["request"]
+        self.assertEqual(request["stage"], "generate")
+        self.assertNotIn("later_stages", request)
+        backend = FakeBackend(fail_stage="review_0")
         self.assertEqual(self.execute(plan, backend)["job_statuses"], {"failed": 1})
         self.assertEqual(len(backend.calls), 2)
         backend.fail_stage = None
@@ -201,14 +201,40 @@ class GenerationTests(Fixture):
         self.assertEqual(len(backend.calls), 2)
         summary = self.execute(plan, backend, retry_failed=True)
         self.assertEqual(summary["job_statuses"], {"completed": 1})
-        self.assertEqual(len(backend.calls), 4)
-        self.assertEqual(len(list(plan.output.glob("jobs/*/steps/draft/attempt-*"))), 1)
-        self.assertEqual(len(list(plan.output.glob("jobs/*/steps/repair/attempt-*"))), 2)
+        self.assertEqual(len(backend.calls), 3)
+        self.assertEqual(len(list(plan.output.glob("jobs/*/steps/generate/attempt-*"))), 1)
+        self.assertEqual(len(list(plan.output.glob("jobs/*/steps/review_0/attempt-*"))), 2)
+        self.assertFalse(list(plan.output.glob("jobs/*/steps/draft")))
+        self.assertFalse(list(plan.output.glob("jobs/*/steps/repair")))
         traces = [json.loads(line) for line in (plan.output / "traces.jsonl").read_text().splitlines()]
-        self.assertEqual(len(traces), 4)
+        self.assertEqual(len(traces), 3)
         self.assertEqual(sum(t["status"] == "failed" for t in traces), 1)
-        self.assertEqual(sum(t["checkpointed"] for t in traces), 3)
+        self.assertEqual(sum(t["checkpointed"] for t in traces), 2)
         self.assertEqual({t["purpose"] for t in traces}, {"generation", "review"})
+
+    def test_repair_batches_construction_and_reviews_each_returned_candidate(self):
+        class TwoCandidatesBackend(FakeBackend):
+            def complete(self, prompt, schema, folder, cwd):
+                result = super().complete(prompt, schema, folder, cwd)
+                if schema == RESULT_SCHEMA:
+                    first = result["candidates"][0]
+                    result["candidates"].append({**first, "instruction": "Analyze the use of x > 0 before dividing."})
+                return result
+
+        config = self.config(["proof_repair"], two_sources=False)
+        config.write_text(config.read_text().replace("count = 1", "count = 2"))
+        plan, backend = Plan(config), TwoCandidatesBackend()
+        self.assertEqual(plan.preview()["overview"]["maximum_calls_before_retries"], 3)
+        summary = self.execute(plan, backend)
+        self.assertEqual(summary["candidates"], 2)
+        self.assertEqual(summary["exported"], 2)
+        self.assertEqual(summary["call_attempts"], 3)
+        self.assertEqual(sum(schema == RESULT_SCHEMA for _, schema in backend.calls), 1)
+        self.assertEqual(sum(schema == REVIEW_SCHEMA for _, schema in backend.calls), 2)
+        rows = [json.loads(line) for line in (plan.output / "train.jsonl").read_text().splitlines()]
+        self.assertEqual(rows[0]["meta"]["generation_seeds"], rows[1]["meta"]["generation_seeds"])
+        self.assertEqual(set(rows[0]["meta"]["generation_seeds"]), {"generate"})
+        self.assertNotEqual(rows[0]["meta"]["review_seed"], rows[1]["meta"]["review_seed"])
 
     def test_review_status_controls_export(self):
         for status in ("rejected", "needs_review"):
@@ -217,6 +243,63 @@ class GenerationTests(Fixture):
                 summary = self.execute(plan, FakeBackend(review=status))
                 self.assertEqual(summary["exported"], 0)
                 self.assertEqual(summary["review_statuses"], {status: 1})
+
+    def test_json_latex_escapes_do_not_silently_become_control_characters(self):
+        valid = json.loads(r'{"text": "A\\times B\n\\beta + \\frac{1}{2} + \\right)"}')["text"]
+        validate_result({"candidates": [{**candidate(), "answer": valid}], "empty_reason": None}, 1)
+        validate_result({"candidates": [{**candidate(), "answer": valid + "\r\nNext line."}], "empty_reason": None}, 1)
+        for field in ("instruction", "answer"):
+            for raw in (r'"A\times B"', r'"\beta"', r'"\frac{1}{2}"', r'"\right)"', '"bad\\u007ftext"'):
+                with self.subTest(field=field, raw=raw):
+                    item = {**candidate(), field: json.loads(raw)}
+                    with self.assertRaisesRegex(ValueError, "control characters"):
+                        validate_result({"candidates": [item], "empty_reason": None}, 1)
+
+    def test_corrupt_generation_keeps_raw_response_and_skips_review(self):
+        class CorruptBackend(FakeBackend):
+            def complete(self, *args):
+                result = super().complete(*args)
+                result["candidates"][0]["answer"] = json.loads(r'"A\times B"')
+                return result
+
+        plan, backend = Plan(self.config(["local_proof"], two_sources=False)), CorruptBackend()
+        before = file_hash(self.paper)
+        summary = self.execute(plan, backend)
+        self.assertEqual(summary["job_statuses"], {"failed": 1})
+        self.assertEqual(summary["exported"], 0)
+        self.assertEqual(len(backend.calls), 1)
+        raw = next(plan.output.glob("jobs/*/steps/generate/attempt-001/response.json"))
+        self.assertIn("\t", json.loads(raw.read_text())["candidates"][0]["answer"])
+        self.assertFalse(list(plan.output.glob("jobs/*/steps/generate/checkpoint.json")))
+        self.assertEqual(file_hash(self.paper), before)
+
+    def test_export_rechecks_legacy_generated_text_without_rewriting_raw_results(self):
+        plan = Plan(self.config(["reading"], two_sources=False))
+        self.assertEqual(self.execute(plan, FakeBackend())["exported"], 1)
+        path = next(plan.output.glob("jobs/*/result.json"))
+        record = json.loads(path.read_text())
+        item = record["candidates"][0]
+        item["program_checks"].pop("generated_text_controls", None)
+        item["construction"]["answer"] = json.loads(r'"A\times B"')
+        item["messages"][1]["content"] = item["construction"]["answer"]
+        path.write_text(json.dumps(record))
+        before = path.read_bytes()
+        summary = export_run(plan.output)
+        self.assertEqual(summary["exported"], 0)
+        self.assertEqual(summary["review_statuses"], {"passed": 1})
+        exported = json.loads((plan.output / "candidates.jsonl").read_text())
+        self.assertEqual(exported["program_checks"]["generated_text_controls"], "failed")
+        self.assertIn("U+0009", exported["program_checks"]["generated_text_controls_error"])
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_review_receives_actual_line_numbered_native_evidence(self):
+        plan, backend = Plan(self.config(["local_proof"], two_sources=False)), FakeBackend()
+        self.execute(plan, backend)
+        review = next(prompt for prompt, schema in backend.calls if schema == REVIEW_SCHEMA)
+        cited = review.split("CITED NATIVE EVIDENCE (actual text with original line numbers):\n", 1)[1]
+        self.assertTrue(cited.startswith("math/preprints/selected/main.tex:1-2\n1: Assume x > 0.\n2: Then x/x = 1."))
+        rows = [json.loads(line) for line in (plan.output / "train.jsonl").read_text().splitlines()]
+        self.assertEqual(rows[0]["meta"]["program_checks"]["generated_text_controls"], "passed")
 
     def test_source_prompt_and_config_changes_require_new_run(self):
         config = self.config(["reading"], two_sources=False)
@@ -240,7 +323,7 @@ class GenerationTests(Fixture):
         custom.write_text("Distinctive overridden prompt")
         config.write_text(config.read_text() + '\n[prompts]\nreading = "custom.md"\n')
         plan = Plan(config)
-        with patch.object(CodexBackend, "complete", side_effect=AssertionError("Unexpected model call")):
+        with patch.object(ChatBackend, "complete", side_effect=AssertionError("Unexpected model call")):
             preview = plan.preview()
         self.assertIn("Distinctive overridden prompt", preview["jobs"][0]["request"]["prompt"])
         self.assertFalse(plan.output.exists())
@@ -265,8 +348,7 @@ class GenerationTests(Fixture):
 
     def test_preview_rejects_invalid_backend_without_network_or_output(self):
         config = self.config(["reading"], two_sources=False)
-        text = config.read_text().replace('kind = "codex"', 'kind = "chat"\nbase_url = "https://models.example.invalid/v1"')
-        text = text.replace('command = ["codex"]\n', '')
+        text = config.read_text().replace('model = "fixture"\n', "")
         config.write_text(text)
         with self.assertRaisesRegex(ValueError, "explicit model"):
             Plan(config)
@@ -329,7 +411,7 @@ def generate(source, context, params):
 
         def reply(payload):
             reviewer = payload["model"] == "review-fixture"
-            result = review if reviewer else {"candidates": [candidate()], "empty_reason": None}
+            result = review if reviewer else {"candidates": [candidate([] if literal else [{"path": "math/preprints/selected/main.tex", "start_line": 1, "end_line": 2}])], "empty_reason": None}
             return {"choices": [{"finish_reason": "stop", "message": {
                 "role": "assistant", "content": json.dumps(result),
                 "reasoning_content": "Fixture analysis returned by the service.",
@@ -374,7 +456,7 @@ def generate(source, context, params):
         def reply(payload):
             reviewer = payload["model"] == "review-fixture"
             result = ({"status": "passed", "reasons": ["Fixture only."], "evidence_scope": "Transport only."}
-                      if reviewer else {"candidates": [candidate()], "empty_reason": None})
+                      if reviewer else {"candidates": [candidate([{"path": "math/preprints/selected/main.tex", "start_line": 1, "end_line": 2}])], "empty_reason": None})
             content = "invalid JSON" if reviewer and fail_review else json.dumps(result)
             return {"choices": [{"finish_reason": "stop", "message": {"content": content,
                     "reasoning_content": "Returned fixture analysis, even on invalid output."}}],
@@ -408,7 +490,7 @@ def generate(source, context, params):
 
         backend.complete = interrupt
         folder = plan.output / "jobs" / plan.jobs[0]["id"]
-        context = Context(source, backend, "fixture", folder, {}, {}, retry_failed=False)
+        context = Context(source, backend, "fixture", folder, {}, {}, retry_failed=False, artifacts="files")
         with self.assertRaises(KeyboardInterrupt):
             context.call("generate", "Fixture prompt", RESULT_SCHEMA)
         trace = json.loads((folder / "steps/generate/attempt-001/trace.json").read_text())
@@ -462,72 +544,6 @@ class AdapterTests(unittest.TestCase):
                     ChatBackend({"base_url": url, "model": "fixture"}).complete("test", RESULT_SCHEMA, folder, folder)
                 self.assertTrue((folder / "http_response.json").exists())
                 self.assertEqual(json.loads((folder / "usage.json").read_text()), {"total_tokens": 9})
-
-    def test_cli_subprocess_flags_output_and_timeout(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            script = root / "fixture.py"
-            script.write_text('''import json, os, pathlib, sys, time
-args = sys.argv[1:]
-prompt = sys.stdin.read()
-if "timeout" in prompt: time.sleep(10)
-if "failure" in prompt: sys.exit(3)
-pathlib.Path(args[args.index("--output-last-message") + 1]).write_text(json.dumps({"candidates": [], "empty_reason": "Fixture"}))
-print(json.dumps({"type": "fixture.environment", "originator_present": "CODEX_INTERNAL_ORIGINATOR_OVERRIDE" in os.environ}))
-print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 1}}))
-''')
-            backend = CodexBackend({"command": [sys.executable, "-B", str(script)], "timeout": 2})
-            folder = root / "normal"
-            folder.mkdir()
-            with patch.dict("os.environ", {"CODEX_INTERNAL_ORIGINATOR_OVERRIDE": "Codex Desktop"}):
-                self.assertEqual(backend.complete("test", RESULT_SCHEMA, folder, root)["candidates"], [])
-            events = [json.loads(line) for line in (folder / "events.jsonl").read_text().splitlines()]
-            self.assertFalse(events[0]["originator_present"])
-            self.assertEqual(json.loads((folder / "invocation.json").read_text())["removed_inherited_environment"],
-                             ["CODEX_INTERNAL_ORIGINATOR_OVERRIDE"])
-            argv = json.loads((folder / "invocation.json").read_text())["argv"]
-            self.assertIn("read-only", argv)
-            self.assertIn("--ephemeral", argv)
-            self.assertNotIn("--model", argv)
-            for prompt, exception in (("failure", BackendError), ("timeout", subprocess.TimeoutExpired)):
-                folder = root / prompt
-                folder.mkdir()
-                started = time.monotonic()
-                with self.assertRaises(exception):
-                    backend.complete(prompt, RESULT_SCHEMA, folder, root)
-                self.assertLess(time.monotonic() - started, 5)
-            self.assertFalse(backend._processes)
-
-    def test_closed_cli_backend_cannot_start_another_process(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            backend = CodexBackend({"command": ["this-must-not-be-launched"]})
-            backend.close()
-            with patch("subprocess.Popen", side_effect=AssertionError("Unexpected process launch")):
-                with self.assertRaisesRegex(BackendError, "closed"):
-                    backend.complete("test", RESULT_SCHEMA, root, root)
-
-    def test_cli_reconnection_can_recover_but_failed_turn_is_fatal(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            script = root / "events.py"
-            script.write_text('''import json, pathlib, sys
-args = sys.argv[1:]
-prompt = sys.stdin.read()
-pathlib.Path(args[args.index("--output-last-message") + 1]).write_text(json.dumps({"candidates": [], "empty_reason": "Fixture"}))
-print(json.dumps({"type": "error", "message": "Reconnecting"}))
-if "failed" in prompt: print(json.dumps({"type": "turn.failed"}))
-if "incomplete" not in prompt: print(json.dumps({"type": "turn.completed"}))
-''')
-            backend = CodexBackend({"command": [sys.executable, "-B", str(script)]})
-            for prompt in ("recovered", "failed", "incomplete"):
-                folder = root / prompt
-                folder.mkdir()
-                if prompt == "recovered":
-                    self.assertEqual(backend.complete(prompt, RESULT_SCHEMA, folder, root)["candidates"], [])
-                else:
-                    with self.assertRaises(BackendError):
-                        backend.complete(prompt, RESULT_SCHEMA, folder, root)
 
 
 if __name__ == "__main__":

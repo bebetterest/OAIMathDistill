@@ -2,14 +2,13 @@
 
 import json
 from pathlib import Path
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from test_generation import FakeBackend, Fixture, candidate, http_fixture
 from oaimathdistill.generation.__main__ import preview_summary
-from oaimathdistill.generation.backends import BackendError, ChatBackend, CodexBackend
+from oaimathdistill.generation.backends import BackendError, ChatBackend
 from oaimathdistill.generation.core import RESULT_SCHEMA, text_hash, validate_result
 from oaimathdistill.generation.runner import Plan, export_run, run, run_lock
 from oaimathdistill.generation.sources import SourceLoader
@@ -19,7 +18,7 @@ class ReviewTests(Fixture):
     def test_configuration_mistakes_fail_before_calls_or_output(self):
         changes = [
             ('concurrency = 1', 'concurency = 4', 'Unknown run keys'),
-            ('timeout = 10', 'timeot = 10', 'Unknown Codex backend keys'),
+            ('timeout = 10', 'timeot = 10', 'Unknown chat backend keys'),
             ('params = {count = 1, form = "qa"}', 'param = {count = 1}', 'Unknown method keys'),
             ('params = {count = 1, form = "qa"}', 'params = "count = 1"', 'method.params'),
             ('name = "reading"', 'name = "reading"\nenabled = "false"', 'method.enabled'),
@@ -129,29 +128,24 @@ class ReviewTests(Fixture):
         self.assertEqual((plan.output / 'train.jsonl').read_bytes(), before)
         self.assertFalse((plan.output / '.run.lock').exists())
 
-    def test_unused_codex_config_does_not_require_an_installed_cli(self):
-        body = {'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(
-            {'candidates': [], 'empty_reason': 'Fixture empty result.'})}}]}
-        with http_fixture(body) as (url, requests):
-            config = self.api_config(url)
-            config.write_text(config.read_text() + '''\n[backends.unused_codex]
-kind = "codex"
-command = ["this-command-is-not-installed"]
-''')
-            plan = Plan(config)
-            with patch('oaimathdistill.generation.runner.subprocess.run', side_effect=AssertionError('Unexpected CLI probe')):
-                self.assertEqual(run(plan)['job_statuses'], {'empty': 1})
-            self.assertEqual(len(requests), 1)
+    def test_removed_backend_kinds_fail_before_network_or_output(self):
+        for kind in ("codex", "grok", "tinker"):
+            with self.subTest(kind=kind):
+                config = self.config(["reading"], two_sources=False)
+                config.write_text(config.read_text().replace('kind = "chat"', f'kind = "{kind}"'))
+                with self.assertRaisesRegex(ValueError, "Backend kind must be"):
+                    Plan(config)
+                self.assertFalse((self.root / "runs").exists())
 
     def test_summary_preview_explains_jobs_backends_and_call_bound(self):
         plan = Plan(self.config(two_sources=False))
         preview = plan.preview()
         self.assertEqual(preview['overview']['jobs'], 6)
         self.assertEqual(preview['overview']['candidate_limit'], 6)
-        self.assertEqual(preview['overview']['maximum_calls_before_retries'], 13)
+        self.assertEqual(preview['overview']['maximum_calls_before_retries'], 12)
         summary = preview_summary(preview)
         self.assertIn('Generation: fixture | Review: fixture', summary)
-        self.assertIn('Application calls before retries: at most 13', summary)
+        self.assertIn('Application calls before retries: at most 12', summary)
         self.assertIn('proof_repair\tfragment\tfragment', summary)
         self.assertFalse(plan.output.exists())
         plan.output.mkdir(parents=True)
@@ -159,34 +153,24 @@ command = ["this-command-is-not-installed"]
         self.assertEqual(plan.preview()['overview']['output_status'], 'fingerprint_mismatch')
         self.assertIn('Choose a fresh output directory', preview_summary(plan.preview()))
 
-    def test_version_metadata_probe_failure_does_not_abort_a_job(self):
-        plan = Plan(self.config(['reading'], two_sources=False))
-        backend = FakeBackend()
-        with patch('oaimathdistill.generation.runner.make_backend', return_value=backend), patch(
-            'oaimathdistill.generation.runner.subprocess.run', side_effect=OSError('Fixture unavailable version probe')
-        ):
-            self.assertEqual(run(plan)['job_statuses'], {'completed': 1})
-        manifest = json.loads((plan.output / 'run.json').read_text())
-        self.assertEqual(manifest['backend_versions']['fixture'], 'unavailable')
-
     def test_multiple_jobs_and_call_stages_have_distinct_artifacts(self):
         def reply(payload):
             reviewer = '\n\nCANDIDATE:\n' in payload['messages'][0]['content']
             result = ({'status': 'passed', 'reasons': ['Fixture only.'], 'evidence_scope': 'Transport only.'}
-                      if reviewer else {'candidates': [candidate()], 'empty_reason': None})
+                      if reviewer else {'candidates': [candidate([{"path": "math/preprints/selected/main.tex", "start_line": 1, "end_line": 2}])], 'empty_reason': None})
             return {'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(result)}}]}
 
         with http_fixture(reply) as (url, requests):
             config = self.config(two_sources=False)
             config.write_text(config.read_text().replace('concurrency = 1', 'concurrency = 3').replace(
-                'kind = "codex"\ncommand = ["codex"]', f'kind = "chat"\nbase_url = "{url}"\nmodel = "fixture"'))
+                'kind = "chat"\nbase_url = "https://models.example.invalid/v1"\nmodel = "fixture"', f'kind = "chat"\nbase_url = "{url}"\nmodel = "fixture"'))
             plan = Plan(config)
             summary = run(plan)
             self.assertEqual(summary['job_statuses'], {'completed': 6})
-            self.assertEqual(summary['call_attempts'], 13)
-            self.assertEqual(len(requests), 13)
+            self.assertEqual(summary['call_attempts'], 12)
+            self.assertEqual(len(requests), 12)
             traces = [json.loads(line) for line in (plan.output / 'traces.jsonl').read_text().splitlines()]
-            self.assertEqual(len({row['files']['trace.json'] for row in traces}), 13)
+            self.assertEqual(len({row['files']['trace.json'] for row in traces}), 12)
             self.assertTrue(all(row['status'] == 'completed' for row in traces))
             self.assertFalse(list(plan.output.rglob('*.tmp')))
             self.assertFalse((plan.output / '.run.lock').exists())
@@ -216,27 +200,6 @@ class AdapterReviewTests(unittest.TestCase):
             with self.subTest(override=override), patch('urllib.request.build_opener', side_effect=AssertionError('Unexpected network')):
                 with self.assertRaises(ValueError):
                     ChatBackend({'base_url': 'https://models.example.invalid/v1', 'model': 'fixture', **override})
-
-    def test_cli_usage_survives_failed_or_malformed_final_output(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            script = root / 'fixture.py'
-            script.write_text('''import json, pathlib, sys
-args = sys.argv[1:]
-prompt = sys.stdin.read()
-answer = pathlib.Path(args[args.index("--output-last-message") + 1])
-answer.write_text("not JSON" if "malformed" in prompt else "{}")
-print(json.dumps({"type": "turn.completed", "usage": {"input_tokens": 19}}))
-if "failed" in prompt: print(json.dumps({"type": "turn.failed"}))
-''')
-            backend = CodexBackend({'command': [sys.executable, '-B', str(script)]})
-            for prompt, exception in [('failed', BackendError), ('malformed', json.JSONDecodeError)]:
-                folder = root / prompt
-                folder.mkdir()
-                with self.assertRaises(exception):
-                    backend.complete(prompt, RESULT_SCHEMA, folder, root)
-                self.assertEqual(json.loads((folder / 'usage.json').read_text()), [{'input_tokens': 19}])
-
 
 if __name__ == '__main__':
     unittest.main()

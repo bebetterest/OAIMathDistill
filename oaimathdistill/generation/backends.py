@@ -1,14 +1,13 @@
-"""Codex CLI and OpenAI-compatible chat HTTP adapters; no SDK dependency."""
+"""OpenAI-compatible chat requests and response parsing."""
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
 import shlex
 from pathlib import Path
-import signal
-import subprocess
 import threading
 import urllib.error
 import urllib.parse
@@ -21,122 +20,16 @@ class BackendError(RuntimeError):
     pass
 
 
-class CodexBackend:
-    kind = "codex"
-    supports_files = True
-
-    def __init__(self, config: dict):
-        check_keys(config, {"kind", "command", "model", "profile", "timeout", "overrides"}, "Codex backend")
-        positive(config.get("timeout", 600), "Codex timeout")
-        for name in ("model", "profile"):
-            if name in config:
-                require_text(config[name], f"Codex {name}")
-        overrides = config.get("overrides", {})
-        check_keys(overrides, {"model_reasoning_effort", "model_verbosity"}, "Codex overrides")
-        for name, value in overrides.items():
-            require_text(value, f"Codex override {name}")
-        self.config = config
-        command = config.get("command", ["codex"])
-        if not isinstance(command, list) or not command or any(not isinstance(v, str) or not v for v in command):
-            raise ValueError("Codex command must be a nonempty argv list")
-        self._processes: set[subprocess.Popen] = set()
-        self._lock = threading.Lock()
-        self._closed = False
-
-    def close(self) -> None:
-        with self._lock:
-            self._closed = True
-            processes = list(self._processes)
-        for process in processes:
-            self._stop(process)
-
-    @staticmethod
-    def _stop(process: subprocess.Popen) -> None:
-        if process.poll() is None:
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-                process.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                os.killpg(process.pid, signal.SIGKILL)
-                process.wait()
-            except ProcessLookupError:
-                pass
-
-    def complete(self, prompt: str, schema: dict, folder: Path, cwd: Path) -> dict:
-        schema_file, answer = folder / "schema.json", folder / "answer.json"
-        save_json(schema_file, schema)
-        command = self.config.get("command", ["codex"])
-        if not isinstance(command, list) or not command or any(not isinstance(v, str) for v in command):
-            raise ValueError("Codex command must be a nonempty argv list")
-        args = [*command, "exec", "--sandbox", "read-only", "--ephemeral", "--json", "--color", "never",
-                "--cd", str(cwd), "--output-schema", str(schema_file), "--output-last-message", str(answer)]
-        for key in ("model", "profile"):
-            if self.config.get(key):
-                args.extend([f"--{key}", self.config[key]])
-        for key, value in self.config.get("overrides", {}).items():
-            if key not in {"model_reasoning_effort", "model_verbosity"}:
-                raise ValueError(f"Unsupported Codex model override: {key}")
-            args.extend(["-c", f"{key}={json.dumps(value)}"])
-        args.append("-")
-        child_environment = os.environ.copy()
-        removed = []
-        # A fresh CLI must not inherit the desktop application's routing identity.
-        if "CODEX_INTERNAL_ORIGINATOR_OVERRIDE" in child_environment:
-            child_environment.pop("CODEX_INTERNAL_ORIGINATOR_OVERRIDE")
-            removed.append("CODEX_INTERNAL_ORIGINATOR_OVERRIDE")
-        save_json(folder / "invocation.json", {"argv": args, "requested_model": self.config.get("model", "inherited"),
-                                               "profile": self.config.get("profile", "inherited"),
-                                               "removed_inherited_environment": removed})
-        with (folder / "events.jsonl").open("w") as events, (folder / "stderr.txt").open("w") as stderr:
-            with self._lock:
-                if self._closed:
-                    raise BackendError("Codex backend is closed; no further calls can start")
-                process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=events, stderr=stderr,
-                                           text=True, start_new_session=True, cwd=cwd, env=child_environment)
-                self._processes.add(process)
-            try:
-                process.communicate(prompt, timeout=self.config.get("timeout", 600))
-            except BaseException:
-                self._stop(process)
-                raise
-            finally:
-                with self._lock:
-                    self._processes.discard(process)
-        usage = []
-        completed = False
-        failed = False
-        for line in (folder / "events.jsonl").read_text().splitlines():
-            try:
-                event = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if not isinstance(event, dict):
-                continue
-            if event.get("type") == "turn.failed":
-                failed = True
-            if event.get("type") == "turn.completed":
-                completed = True
-            if event.get("usage"):
-                usage.append(event["usage"])
-        save_json(folder / "usage.json", usage)
-        if process.returncode:
-            raise BackendError(f"Codex exited {process.returncode}; see {folder / 'stderr.txt'}")
-        if failed:
-            raise BackendError("Codex event reports failure: turn.failed")
-        if not completed:
-            raise BackendError("Codex returned no completed turn event")
-        if not answer.is_file():
-            raise BackendError("Codex returned no final answer file")
-        return json.loads(answer.read_text())
+class TransientBackendError(BackendError):
+    """A diagnosed temporary transport failure eligible for configured retries."""
 
 
 class ChatBackend:
     kind = "chat"
-    supports_files = False
 
     def __init__(self, config: dict):
-        check_keys(config, {"kind", "base_url", "model", "timeout", "max_tokens", "token_field",
-                            "temperature", "json_mode", "api_key_env", "env_file", "extra"}, "chat backend")
+        check_keys(config, {"kind", "base_url", "model", "timeout", "max_tokens", "token_field", "stream",
+                            "temperature", "json_mode", "api_key_env", "env_file", "proxy_mode", "extra"}, "chat backend")
         positive(config.get("timeout", 120), "chat timeout")
         positive(config.get("max_tokens", 8192), "max_tokens", integer=True)
         require_text(config.get("model"), "Chat backend explicit model")
@@ -152,13 +45,17 @@ class ChatBackend:
             raise ValueError("token_field must be max_tokens or max_completion_tokens")
         if type(config.get("json_mode", True)) is not bool:
             raise ValueError("json_mode must be a boolean")
+        if type(config.get("stream", False)) is not bool:
+            raise ValueError("stream must be a boolean")
+        if not isinstance(config.get("proxy_mode", "system"), str) or config.get("proxy_mode", "system") not in {"system", "direct"}:
+            raise ValueError("proxy_mode must be system or direct")
         if "temperature" in config and (type(config["temperature"]) not in (int, float) or
                                          not 0 <= config["temperature"] < float("inf")):
             raise ValueError("temperature must be a finite nonnegative number")
         extra = config.get("extra", {})
         if not isinstance(extra, dict):
             raise ValueError("Chat extra must be a table/object")
-        if set(extra) & {"messages", "model", "stream", "response_format", "max_tokens", "max_completion_tokens"}:
+        if set(extra) & {"messages", "model", "stream", "stream_options", "response_format", "max_tokens", "max_completion_tokens", "proxy_mode"}:
             raise ValueError("Chat extra cannot override routing, format, or token fields")
         self.config = config
         base = require_text(config.get("base_url"), "Chat base_url").rstrip("/")
@@ -208,12 +105,38 @@ class ChatBackend:
                 raise BackendError(f"Duplicate credential assignment for {name}")
         raise BackendError(f"Missing credential environment variable: {name}")
 
-    def complete(self, prompt: str, schema: dict, folder: Path, cwd: Path) -> dict:
-        if self._closed.is_set():
-            raise BackendError("Chat backend is closed; no further calls can start")
+    def _opener(self):
+        """Select the initial HTTP route without changing process or system proxy settings."""
+        target = urllib.parse.urlsplit(self.url)
+        mode = self.config.get("proxy_mode", "system")
+        loopback = target.hostname in {"127.0.0.1", "localhost", "::1"}
+        if loopback or mode == "direct":
+            proxies = {}
+            routing = {"proxy_mode": mode, "effective_route": "direct",
+                       "reason": "loopback" if loopback else "explicit_direct", "proxy": None}
+        else:
+            proxies = urllib.request.getproxies()
+            proxy_url = proxies.get(target.scheme)
+            bypass = bool(proxy_url and urllib.request.proxy_bypass(target.netloc))
+            routing = {"proxy_mode": mode, "effective_route": "proxy" if proxy_url and not bypass else "direct",
+                       "reason": "system_bypass" if bypass else "system_proxy" if proxy_url else "no_system_proxy",
+                       "proxy": None}
+            if proxy_url and not bypass:
+                try:
+                    value = urllib.parse.urlsplit(proxy_url if "://" in proxy_url else "http://" + proxy_url)
+                    routing["proxy"] = {"scheme": value.scheme, "host": value.hostname, "port": value.port}
+                except ValueError:
+                    routing["proxy"] = {"details_unavailable": True}
+        # An explicit empty handler also disables macOS System Configuration proxy discovery.
+        return urllib.request.build_opener(urllib.request.ProxyHandler(proxies)), routing
+
+    def payload(self, prompt: str, schema: dict) -> dict:
         config = self.config
         payload = {"model": config["model"], "messages": [
-            {"role": "user", "content": prompt + "\n\nRequired JSON Schema:\n" + json.dumps(schema)}], "stream": False}
+            {"role": "user", "content": prompt + "\n\nRequired JSON Schema:\n" + json.dumps(schema)}],
+            "stream": config.get("stream", False)}
+        if payload["stream"]:
+            payload["stream_options"] = {"include_usage": True}
         token_field = config.get("token_field", "max_tokens")
         if token_field not in {"max_tokens", "max_completion_tokens"}:
             raise ValueError("Invalid token_field")
@@ -223,50 +146,95 @@ class ChatBackend:
         if config.get("json_mode", True):
             payload["response_format"] = {"type": "json_object"}
         extra = config.get("extra", {})
-        if set(extra) & {"messages", "model", "stream", "response_format", "max_tokens", "max_completion_tokens"}:
+        if set(extra) & {"messages", "model", "stream", "stream_options", "response_format", "max_tokens", "max_completion_tokens", "proxy_mode"}:
             raise ValueError("Chat extra cannot override routing, format, or token fields")
         payload.update(extra)
+        return payload
+
+    def complete(self, prompt: str, schema: dict, folder: Path, cwd: Path) -> dict:
+        if self._closed.is_set():
+            raise BackendError("Chat backend is closed; no further calls can start")
+        config = self.config
+        payload = self.payload(prompt, schema)
         key_env = config.get("api_key_env")
         key = self.credential(cwd)
         headers = {"Content-Type": "application/json"}
         if key:
             headers["Authorization"] = f"Bearer {key}"
+        opener, routing = self._opener()
         save_json(folder / "http_request.json", {"url": self.url, "body": payload, "api_key_env": key_env,
-                                                "env_file": config.get("env_file")})
+                                                "env_file": config.get("env_file"), "routing": routing})
         request = urllib.request.Request(self.url, json.dumps(payload).encode(), headers=headers)
-        # Local model servers should not be sent through system HTTP proxies.
-        handlers = [urllib.request.ProxyHandler({})] if urllib.parse.urlsplit(self.url).hostname in {
-            "127.0.0.1", "localhost", "::1"
-        } else []
-        opener = urllib.request.build_opener(*handlers)
         if self._closed.is_set():
             raise BackendError("Chat backend is closed; no further calls can start")
+        incomplete, body = None, None
         try:
             with opener.open(request, timeout=config.get("timeout", 120)) as response:
-                raw = response.read().decode("utf-8")
+                if payload["stream"]:
+                    from .http_stream import ChatStreamError, read_chat_stream
+                    try:
+                        body = read_chat_stream(response, folder, key, cancelled=self._closed.is_set)
+                    except ChatStreamError as exc:
+                        raise BackendError(str(exc)) from exc
+                else:
+                    try:
+                        received = response.read()
+                    except http.client.IncompleteRead as exc:
+                        # Preserve the bytes before deciding payload completeness.
+                        received = exc.partial
+                        incomplete = {"error_type": "IncompleteRead", "received_bytes": len(received),
+                                      "expected_additional_bytes": exc.expected,
+                                      "complete_payload_accepted": False}
         except urllib.error.HTTPError as exc:
             raw = exc.read().decode("utf-8", errors="replace")
             (folder / "http_error.txt").write_text(raw.replace(key, "[REDACTED]") if key else raw)
             raise BackendError(f"HTTP {exc.code}; see http_error.txt") from exc
-        raw = raw.replace(key, "[REDACTED]") if key else raw
-        (folder / "http_response.json").write_text(raw)
-        body = json.loads(raw)
-        save_json(folder / "usage.json", body.get("usage"))
-        choice = body["choices"][0]
-        message = choice["message"]
-        if choice.get("finish_reason") != "stop" or message.get("refusal") or message.get("tool_calls"):
-            raise BackendError("Chat response is incomplete, refused, filtered, or contains tool calls")
-        content = message.get("content")
-        if not isinstance(content, str) or not content.strip():
-            raise BackendError("Chat response has no final text content")
-        if content.strip().startswith("```") and content.strip().endswith("```"):
-            content = "\n".join(content.strip().splitlines()[1:-1])
-        return json.loads(content)
+        if body is None:
+            if incomplete is not None:
+                saved = received.replace(key.encode(), b"[REDACTED]") if key else received
+                (folder / "http_partial_response.bin").write_bytes(saved)
+                save_json(folder / "http_transport.json", incomplete)
+            try:
+                raw = received.decode("utf-8")
+            except UnicodeDecodeError:
+                if incomplete is not None:
+                    raise BackendError("Truncated HTTP response is not complete UTF-8; partial bytes retained") from None
+                raise
+            raw = raw.replace(key, "[REDACTED]") if key else raw
+            (folder / "http_response.json").write_text(raw)
+            try:
+                body = json.loads(raw)
+            except json.JSONDecodeError:
+                if incomplete is not None:
+                    raise BackendError("Truncated HTTP response is not complete JSON; completion and usage are unknown") from None
+                raise
+        return parse_chat_response(body, folder, incomplete=incomplete)
+
+
+def parse_chat_response(body, folder, *, incomplete=None):
+    save_json(folder / "usage.json", body.get("usage"))
+    choice = body["choices"][0]
+    message = choice["message"]
+    if choice.get("finish_reason") != "stop" or message.get("refusal") or message.get("tool_calls"):
+        raise BackendError("Chat response is incomplete, refused, filtered, or contains tool calls")
+    if incomplete is not None:
+        usage = body.get("usage")
+        fields = ("prompt_tokens", "completion_tokens", "total_tokens")
+        if (not isinstance(usage, dict)
+                or any(type(usage.get(name)) is not int or usage[name] < 0 for name in fields)
+                or usage["total_tokens"] != usage["prompt_tokens"] + usage["completion_tokens"]):
+            raise BackendError("Incomplete HTTP framing lacks consistent final token usage; completion is unconfirmed")
+        incomplete["complete_payload_accepted"] = True
+        save_json(folder / "http_transport.json", incomplete)
+    content = message.get("content")
+    if not isinstance(content, str) or not content.strip():
+        raise BackendError("Chat response has no final text content")
+    if content.strip().startswith("```") and content.strip().endswith("```"):
+        content = "\n".join(content.strip().splitlines()[1:-1])
+    return json.loads(content)
 
 
 def make_backend(config: dict):
-    if config.get("kind") == "codex":
-        return CodexBackend(config)
-    if config.get("kind") == "chat":
-        return ChatBackend(config)
-    raise ValueError("Backend kind must be codex or chat")
+    if config.get("kind") != "chat":
+        raise ValueError('Backend kind must be "chat"; use the batch command for OpenAI Batch API')
+    return ChatBackend(config)

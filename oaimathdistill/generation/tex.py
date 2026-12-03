@@ -261,6 +261,11 @@ class TexDocument:
                 first = headings[parent]["start"]
                 child = parent
             units.append({"start": first, "kind": heading["kind"],
+                          "section_introduction": next((
+                              {"start": headings[p]["start"],
+                               "end": headings[headings[p]["children"][0]]["start"],
+                               "kind": "section_introduction"}
+                              for p in reversed(heading["parents"]) if headings[p]["kind"] == "section"), None),
                           "heading_environments": heading["environments"], "heading_path": [
                 {"kind": headings[i]["kind"], "title": headings[i]["title"]}
                 for i in [*heading["parents"], index]]})
@@ -268,6 +273,39 @@ class TexDocument:
         for index, unit in enumerate(units):
             unit["end"] = units[index + 1]["start"] if index + 1 < len(units) else len(self.text)
         return units
+
+    def context_unit(self, unit: dict, policy: str) -> dict | None:
+        """Return original introductory material without duplicating the focus."""
+        if policy == "none":
+            return None
+        if policy == "section_intro":
+            context = unit.get("section_introduction")
+        else:
+            sections = self.units("section")
+            first = sections[0]
+            title = first["heading_path"][-1]["title"] if first["heading_path"] else ""
+            context = first if re.match(r"(?:general\s+)?introduction\b", title, re.I) else None
+        if not context or context["end"] <= context["start"]:
+            return None
+        if context["start"] < unit["end"] and unit["start"] < context["end"]:
+            return None
+        text = self.scan[context["start"]:context["end"]]
+        # A heading and label alone do not provide introductory context.
+        for name, start, end in reversed(list(commands(text))):
+            if name in LEVELS or name == "label":
+                try:
+                    position = end
+                    if position < len(text) and text[position] == "*":
+                        position += 1
+                    while position < len(text) and text[position].isspace():
+                        position += 1
+                    if position < len(text) and text[position] == "[":
+                        _, position = group(text, position, "[")
+                    _, stop = group(text, position)
+                except ValueError:
+                    continue
+                text = text[:start] + text[stop:]
+        return context if text.strip() else None
 
     def excerpt(self, unit: dict) -> tuple[str, list[dict]]:
         blocks = []

@@ -35,7 +35,7 @@ def catalogue_families(text: str) -> dict[str, list[str]]:
     result: dict[str, list[str]] = {}
     family = None
     for line in text.splitlines():
-        heading = re.match(r"\*\*(\d{3})\.", line)
+        heading = re.match(r"(?:<a\b[^>]*></a>[ \t]*)?\*\*(\d{3})\.", line)
         if heading:
             family = heading[1]
         for match in re.finditer(r"\]\((preprints/[^\n]+?\.pdf)\)", line):

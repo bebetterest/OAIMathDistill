@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "source_revision": "1581d4cbdd69a0faf34b2089614fe2a814316a6a",
+  "source_revision": "3344da59991ed94f9ba711217b29c1d760badfa6",
   "ordering": "manuscript_id_then_unit_index",
   "manuscripts": [
     {
@@ -600,6 +600,10 @@
       "path": "preprints/An-explicit-power-saving-for-the-exact-discrete-Fourier-transform-September-25-2026/build/main.tex"
     },
     {
+      "id": "An-exponential-bound-for-sunflowers-November-24-2026",
+      "path": "preprints/An-exponential-bound-for-sunflowers-November-24-2026/build/main.tex"
+    },
+    {
       "id": "An-exponential-state-lower-bound-for-two-way-nondeterministic-complementation-September-25-2026",
       "path": "preprints/An-exponential-state-lower-bound-for-two-way-nondeterministic-complementation-September-25-2026/build/paper.tex"
     },
@@ -786,6 +790,10 @@
     {
       "id": "Choiceless-polynomial-time-with-counting-does-not-capture-polynomial-time-September-23-2026",
       "path": "preprints/Choiceless-polynomial-time-with-counting-does-not-capture-polynomial-time-September-23-2026/build/main.tex"
+    },
+    {
+      "id": "Circuit-lower-bounds-for-Hamiltonian-cycle-and-the-permanent-November-24-2026",
+      "path": "preprints/Circuit-lower-bounds-for-Hamiltonian-cycle-and-the-permanent-November-24-2026/build/main.tex"
     },
     {
       "id": "Classical-capacity-and-entropy-inequalities-for-generalized-amplitude-damping-September-24-2026",
@@ -1066,6 +1074,10 @@
     {
       "id": "Etale-covers-with-a-prescribed-exterior-sheet-September-24-2026",
       "path": "preprints/Etale-covers-with-a-prescribed-exterior-sheet-September-24-2026/build/main.tex"
+    },
+    {
+      "id": "Euclidean-geometry-in-the-asymptotic-spectrum-of-tensors-November-24-2026",
+      "path": "preprints/Euclidean-geometry-in-the-asymptotic-spectrum-of-tensors-November-24-2026/build/main.tex"
     },
     {
       "id": "Eventual-Categoricity-for-Abstract-Elementary-Classes-September-24-2026",
@@ -1444,6 +1456,10 @@
       "path": "preprints/Lipschitz-Equivalent-Separable-Banach-Spaces-Need-Not-Be-Linearly-Isomorphic-September-24-2026/build/main.tex"
     },
     {
+      "id": "Local-smoothing-for-the-Euclidean-wave-equation-October-25-2026",
+      "path": "preprints/Local-smoothing-for-the-Euclidean-wave-equation-October-25-2026/build/paper.tex"
+    },
+    {
       "id": "Localization-costs-and-information-growth-for-exact-Gaussian-observations-September-27-2026",
       "path": "preprints/Localization-costs-and-information-growth-for-exact-Gaussian-observations-September-27-2026/build/main.tex"
     },
@@ -1666,6 +1682,10 @@
     {
       "id": "Path-selection-and-an-elliptic-inequality-on-degenerating-Ricci-flat-trees-September-24-2026",
       "path": "preprints/Path-selection-and-an-elliptic-inequality-on-degenerating-Ricci-flat-trees-September-24-2026/build/paper.tex"
+    },
+    {
+      "id": "Paths-trees-and-grids-separate-Valiants-hierarchy-November-24-2026",
+      "path": "preprints/Paths-trees-and-grids-separate-Valiants-hierarchy-November-24-2026/build/main.tex"
     },
     {
       "id": "Perfect-completeness-for-2-to-1-games-September-23-2026",
@@ -2124,6 +2144,10 @@
       "path": "preprints/Strong-diffeomorphic-approximation-in-three-dimensions-for-p-gt-2-September-24-2026/build/main.tex"
     },
     {
+      "id": "Strongly-polynomial-linear-programming-November-24-2026",
+      "path": "preprints/Strongly-polynomial-linear-programming-November-24-2026/build/main.tex"
+    },
+    {
       "id": "Strongly-rational-unitary-vertex-operator-algebras-and-conformal-nets-September-25-2026",
       "path": "preprints/Strongly-rational-unitary-vertex-operator-algebras-and-conformal-nets-September-25-2026/build/main.tex"
     },
@@ -2142,6 +2166,10 @@
     {
       "id": "Subsphere-methods-for-memory-sample-lower-bounds-in-noiseless-Gaussian-regression-September-27-2026",
       "path": "preprints/Subsphere-methods-for-memory-sample-lower-bounds-in-noiseless-Gaussian-regression-September-27-2026/build/main.tex"
+    },
+    {
+      "id": "Superpolynomial-graph-diameter-of-simple-polytopes-November-24-2026",
+      "path": "preprints/Superpolynomial-graph-diameter-of-simple-polytopes-November-24-2026/build/main.tex"
     },
     {
       "id": "Symmetry-of-semialgebraic-bounded-domains-with-compact-quotient-September-24-2026",
@@ -2246,6 +2274,10 @@
     {
       "id": "The-Euclidean-plane-is-not-five-colorable-September-23-2026",
       "path": "preprints/The-Euclidean-plane-is-not-five-colorable-September-23-2026/build/main.tex"
+    },
+    {
+      "id": "The-Exponential-Time-Hypothesis-is-False-October-25-2026",
+      "path": "preprints/The-Exponential-Time-Hypothesis-is-False-October-25-2026/build/main_full_version.tex"
     },
     {
       "id": "The-Factor-Two-Hardness-Threshold-for-Vertex-Cover-September-23-2026",
@@ -2520,12 +2552,24 @@
       "path": "preprints/The-logarithmic-Brunn-Minkowski-conjecture-September-23-2026/build/main.tex"
     },
     {
+      "id": "The-logarithmic-exponent-of-finite-Fourier-transforms-November-24-2026",
+      "path": "preprints/The-logarithmic-exponent-of-finite-Fourier-transforms-November-24-2026/build/main.tex"
+    },
+    {
+      "id": "The-logarithmic-exponent-of-integer-multiplication-on-tapes-November-24-2026",
+      "path": "preprints/The-logarithmic-exponent-of-integer-multiplication-on-tapes-November-24-2026/build/main.tex"
+    },
+    {
       "id": "The-low-temperature-Sherrington-Kirkpatrick-fluctuation-scale-September-24-2026",
       "path": "preprints/The-low-temperature-Sherrington-Kirkpatrick-fluctuation-scale-September-24-2026/build/paper.tex"
     },
     {
       "id": "The-low-temperature-Sherrington-Kirkpatrick-free-energy-limiting-law-September-24-2026",
       "path": "preprints/The-low-temperature-Sherrington-Kirkpatrick-free-energy-limiting-law-September-24-2026/build/main.tex"
+    },
+    {
+      "id": "The-matrix-multiplication-exponent-is-nine-fourths-November-24-2026",
+      "path": "preprints/The-matrix-multiplication-exponent-is-nine-fourths-November-24-2026/build/main.tex"
     },
     {
       "id": "The-maximal-triangular-Hilbert-transform-at-the-symmetric-point-September-24-2026",

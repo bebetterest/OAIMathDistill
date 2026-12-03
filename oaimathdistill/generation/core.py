@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 from typing import Any
 
 
@@ -131,6 +132,32 @@ REVIEW_SCHEMA = object_schema({
 })
 
 
+def validate_candidate_controls(item: dict) -> None:
+    """Reject decoded JSON escapes that can silently damage student math."""
+    for field in ("instruction", "answer"):
+        text = item[field]
+        if not isinstance(text, str):
+            raise ValueError(f"Candidate {field} must be a string")
+        controls = sorted({ord(char) for char in text.replace("\r\n", "\n")
+                           if char != "\n" and (ord(char) < 32 or ord(char) == 127)})
+        if controls:
+            codes = ", ".join(f"U+{code:04X}" for code in controls)
+            raise ValueError(f"Candidate {field} contains control characters: {codes}. "
+                             "Use LF or CRLF line breaks, spaces for indentation, and JSON-escaped LaTeX backslashes.")
+
+
+def validate_candidate_text(item: dict) -> None:
+    """Reject damaged controls and literal paragraph escapes without rewriting TeX."""
+    validate_candidate_controls(item)
+    for field in ("instruction", "answer"):
+        # Repeated escaped line endings are not LaTeX commands such as \nu or \nabla.
+        # Do not match a TeX line-break command followed by the letter n (\\n).
+        if re.search(r"(?<!\\)(?:\\r\\n|\\n){2,}", item[field]):
+            raise ValueError(f"Candidate {field} contains literal paragraph-break escapes. "
+                             "Encode paragraph breaks as JSON newlines so the decoded text contains actual line breaks. "
+                             "Keep LaTeX commands correctly escaped; do not globally unescape the text.")
+
+
 def validate_result(result: dict, count: int) -> dict:
     validate_json(result, RESULT_SCHEMA)
     if len(result["candidates"]) > count:
@@ -142,4 +169,5 @@ def validate_result(result: dict, count: int) -> dict:
     for item in result["candidates"]:
         if not item["instruction"].strip() or not item["answer"].strip() or not item["basis"].strip():
             raise ValueError("Each candidate needs a nonempty instruction, answer, and basis")
+        validate_candidate_text(item)
     return result

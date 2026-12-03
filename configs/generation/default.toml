@@ -1,24 +1,32 @@
-# Default: complete subsection units, DeepSeek Flash thinking, separate model review.
-# Select the first 1000 units in manuscript-id and within-paper order, six methods per unit.
+# Default: official DeepSeek Flash API, thinking enabled, separate review requests.
+# Select the first 1000 retained units, six methods per unit.
 project_root = "../.."
 source_root = "math"
 
 [run]
-output = "runs/deepseek-first-1000"
-concurrency = 1
+output = "runs/deepseek-api-first-1000"
+# At most three active jobs; construction and review are sequential within each job.
+concurrency = 3
 job_order = "source"
 prompt_seed = true
+artifacts = "compact"
+# Inspect failures before explicitly retrying paid requests.
+call_retries = 0
+stop_after_failures = 3
 
 [backends.deepseek]
 kind = "chat"
 base_url = "https://api.deepseek.com"
 model = "deepseek-flash"
 api_key_env = "DEEPSEEK_API_KEY"
-env_file = ".env"
+# Bypass application HTTP proxies; OS VPN/TUN routing still applies.
+proxy_mode = "direct"
+# Socket-operation timeout; this is not a whole-request wall-clock deadline.
 timeout = 600
-# Includes provider thinking and the final JSON; increase if a response is truncated.
+# Includes provider thinking and the final JSON answer.
 max_tokens = 32768
 json_mode = true
+stream = true
 
 [backends.deepseek.extra]
 thinking = {type = "enabled"}
@@ -28,7 +36,7 @@ reasoning_effort = "high"
 backend = "deepseek"
 
 [review]
-# A separate request with the same model/settings. Use another named backend to override.
+# A fresh API request with the same settings; configure another backend to override.
 backend = "deepseek"
 
 [[sources]]
@@ -36,7 +44,14 @@ id = "papers"
 mode = "fragment"
 manifest = "configs/sources/native-manuscripts.json"
 unit = "subsection"
-# Slice the corpus before expanding methods. Offset is zero-based; indices in metadata are 1-based.
+unit_policy = "configs/sources/native-unit-exclusions.json"
+context = "section_intro"
+context_max_chars = 8000
+repository_url = "https://github.com/openai/math"
+# Apply curated exclusions before this window and method expansion.
+# The API receives the selected unit and supporting context, without file/search tools.
+# Context alternatives: "paper_intro" or "none". Full introductions are never summarized or clipped.
+# Offset is zero-based; indices in metadata are 1-based.
 offset = 0
 limit = 1000
 # Optional character guard; oversized units raise an error instead of being clipped.
@@ -56,12 +71,12 @@ params = {count = 1}
 
 [[methods]]
 name = "reading"
-params = {count = 1, form = "qa"}
+params = {count = 1, form = "qa", student_context = "unit"}
 
 [[methods]]
 name = "reflection"
-params = {count = 1}
+params = {count = 1, student_context = "unit"}
 
 [[methods]]
 name = "exploration"
-params = {count = 1}
+params = {count = 1, student_context = "unit"}

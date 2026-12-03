@@ -1,0 +1,75 @@
+# Published Terra dataset recipe for native OpenAI Math revision 1581d4c.
+# The bundled Batch CLI prepares requests offline and submits only on command.
+project_root = "../../.."
+source_root = "math"
+
+[run]
+output = "runs/terra-2000-reproduction"
+concurrency = 3
+job_order = "source"
+prompt_seed = true
+artifacts = "compact"
+call_retries = 0
+stop_after_failures = 0
+
+[backends.terra]
+kind = "chat"
+base_url = "https://api.openai.com/v1"
+model = "gpt-6.1-terra"
+api_key_env = "OPENAI_API_KEY"
+proxy_mode = "direct"
+timeout = 600
+max_tokens = 32768
+json_mode = true
+stream = false
+token_field = "max_completion_tokens"
+
+[backends.terra.extra]
+reasoning_effort = "medium"
+store = false
+
+[prompts]
+system = "configs/generation/terra-2000/system.md"
+construction_checks = "configs/generation/terra-2000/construction-checks.md"
+
+[generation]
+backend = "terra"
+
+[review]
+backend = "terra"
+
+[[sources]]
+id = "papers"
+mode = "fragment"
+manifest = "configs/generation/terra-2000/native-manuscripts.json"
+unit = "subsection"
+unit_policy = "configs/generation/terra-2000/native-unit-exclusions.json"
+context = "section_intro"
+context_max_chars = 8000
+repository_url = "https://github.com/openai/math"
+offset = 0
+limit = 2000
+
+[[methods]]
+name = "local_proof"
+params = {count = 1}
+
+[[methods]]
+name = "proof_completion"
+params = {count = 1}
+
+[[methods]]
+name = "proof_repair"
+params = {count = 1}
+
+[[methods]]
+name = "reading"
+params = {count = 1, form = "qa", student_context = "unit"}
+
+[[methods]]
+name = "reflection"
+params = {count = 1, student_context = "unit"}
+
+[[methods]]
+name = "exploration"
+params = {count = 1, student_context = "unit"}

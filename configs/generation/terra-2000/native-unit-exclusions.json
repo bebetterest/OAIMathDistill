@@ -1,0 +1,301 @@
+{
+  "format_version": 1,
+  "source_revision": "1581d4cbdd69a0faf34b2089614fe2a814316a6a",
+  "unit": "subsection",
+  "exclusions": [
+    {
+      "manuscript_id": "A-Conditional-Reduction-for-Algebraic-Kuga-Satake-Correspondences-September-10-2026",
+      "unit_index": 3,
+      "text_sha256": "d0922e01c033c427806d66441c69eb77c25f1757c1c9db2fab7bf7e5b07685c7",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "A-Torsion-Free-Counterexample-to-the-Kadison-Kaplansky-Projection-Conjecture-September-23-2026",
+      "unit_index": 3,
+      "text_sha256": "183a1cdafdc1a79e70477d29fc8df1cd9a254a57933c79cabb652711e8fcb93f",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "A-counterexample-to-Kaplanskys-quasitrace-conjecture-September-23-2026",
+      "unit_index": 2,
+      "text_sha256": "ca89d393d163e4ba9ebf3fb220fe0dc07ce8595dd06dedbe9b96dcfb0dd35f04",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "A-finite-time-singularity-of-Calabi-flow-on-projective-space-September-24-2026",
+      "unit_index": 33,
+      "text_sha256": "93164b42de3c733286cbd8aae9fa4166fe443cd443a095e6b907e5f0978fcafd",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "A-nondegenerate-counterexample-to-the-Morse-number-Arnold-bound-September-23-2026",
+      "unit_index": 3,
+      "text_sha256": "9e16457f8e2b280297b03101ab7b4e2a680efc08c1f9596dba5afb1fd582f586",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "A-spectral-gap-throughout-the-high-temperature-Sherrington-Kirkpatrick-phase-September-24-2026",
+      "unit_index": 5,
+      "text_sha256": "56f2ce9972471d6c6c8f4eda341c0c3d9f1494fe422d15ab7d5a54dd693c3456",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Almost-everywhere-Fourier-convergence-in-L-log-L-September-23-2026",
+      "unit_index": 3,
+      "text_sha256": "02a2521ebc0d03bf5eb451c88162533bfa32f188f2b2f823626caf75981282e6",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Annular-variation-of-the-triangular-Hilbert-transform-at-the-symmetric-point-October-5-2026",
+      "unit_index": 3,
+      "text_sha256": "baa9ec39f1767acffad61781a070284606f4b4832248c84c26d4708a287c614a",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Arithmeticity-of-twisted-finite-correspondences-for-lattices-over-local-fields-September-23-2026",
+      "unit_index": 4,
+      "text_sha256": "4acb481286a8ea9c8e83d1328741fe3382a14dc52857cf4eaaee9d91b64ad3f4",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Canonical-ampleness-of-compact-hyperbolic-Kahler-manifolds-September-23-2026",
+      "unit_index": 4,
+      "text_sha256": "6dd41ea9bf549673ab481aef990e0f0fa0c1c790d2b6c308e758835896ae95c1",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Complex-Matrix-Multiplication-Below-2.258-and-Rectangular-Bounds-September-24-2026",
+      "unit_index": 5,
+      "text_sha256": "50514c2b4c00fcb9c0b42aa5522cc47043454a2c98c582a01e0eaa35f0f93dd2",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Constant-factor-hardness-of-directed-feedback-vertex-set-September-23-2026",
+      "unit_index": 4,
+      "text_sha256": "dbe44c6343ebbb8fcca9992b15d35e72f9c6688f272c31fcb21339076739a7e9",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Cycle-clique-Ramsey-numbers-September-25-2026",
+      "unit_index": 24,
+      "text_sha256": "8c83eed6f495b30df611450d1d355669056df1566790e044d742021f90b27dd0",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Exact-Birch-Swinnerton-Dyer-Formula-from-Low-Selmer-Corank-October-7-2026",
+      "unit_index": 5,
+      "text_sha256": "4a6918cdc500e4e8f5b38ce70d5099204d9aa6f89fe7022b023120d451cadf70",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Finite-Smith-Toda-Complexes-at-Varying-Primes-September-23-2026",
+      "unit_index": 3,
+      "text_sha256": "fafb80fb80029fdfa5912199be5f6583e45f2cce39bc38ce9d93ca07a93fd8b7",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Foulkes-Conjecture-for-the-Sixth-Symmetric-Power-September-25-2026",
+      "unit_index": 22,
+      "text_sha256": "0bafdd759fae898dc64ea19fd49bb86d92a45d87a04b4859e9653a7550a77a88",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Foulkes-Conjecture-for-the-Sixth-Symmetric-Power-September-25-2026",
+      "unit_index": 23,
+      "text_sha256": "92c466015608eaa8d6b47e7fea255b3d03575c77bd3d8c68bdfc2a28c900e792",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Global-classical-solutions-of-the-three-dimensional-relativistic-Vlasov-Maxwell-system-September-23-2026",
+      "unit_index": 3,
+      "text_sha256": "bd4b672bde585c1b5655279dfd14063f469f350f7f003ebe4145904a9f4659fa",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Integrability-of-split-tangent-bundles-on-rationally-connected-manifolds-September-23-2026",
+      "unit_index": 3,
+      "text_sha256": "38c8b9bbf80a0e432f14d44131216e08a552d2940aa5706b9e96c686aa58d642",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Nonuniqueness-for-the-periodic-hard-sphere-Boltzmann-equation-September-23-2026",
+      "unit_index": 4,
+      "text_sha256": "9f55999f87de9ed6b39ffa5818bc6d48a50885fe7f426336d60139bce9df5df3",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Ordinary-two-point-correlations-of-multiplicative-functions-September-24-2026",
+      "unit_index": 3,
+      "text_sha256": "55c876d39adb5e5347c057077ee4c3f08c4dd72e49302beb329ee1a71656854d",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Projective-Hodge-lines-and-ordinary-Iitaka-subadditivity-September-27-2026",
+      "unit_index": 3,
+      "text_sha256": "d75c1eec05b7a9c541c46724cc1c1c55169921faf08f8881c8b99a09d00475a5",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Randomized-quasipolynomial-time-mean-payoff-games-September-25-2026",
+      "unit_index": 4,
+      "text_sha256": "1b732839b390809c3f29fb92652e7899f0857b362ec2e7bec90b8044ce2552c6",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Scalar-Potentials-and-Slow-Clocks-for-Forced-Fluid-Computation-September-27-2026",
+      "unit_index": 2,
+      "text_sha256": "85c485019685e9caae04908fde57c8f0908acc8e73fe476d129475933d5f04d9",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Smooth-isometric-immersions-of-closed-surfaces-into-Euclidean-four-space-September-23-2026",
+      "unit_index": 3,
+      "text_sha256": "745d72f06407016512101e34ddc1ae67f4bbb9a489c3e05bd8fea814957dd9ae",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Snaky-in-21-Maker-moves-September-25-2026",
+      "unit_index": 26,
+      "text_sha256": "fb21d86003c4dee0426b2f01f6220373561bb17561cb3872bad75f62a998df03",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Snaky-in-21-Maker-moves-September-25-2026",
+      "unit_index": 27,
+      "text_sha256": "e906acc2c4065bb1af4c71288022713160c0595f40a14a13801bd678a096b844",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Snaky-in-21-Maker-moves-September-25-2026",
+      "unit_index": 28,
+      "text_sha256": "6b320dd4f74c42708a8c1d590de34a52675f52eee26f5f098422b43ad200a23d",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Snaky-in-21-Maker-moves-September-25-2026",
+      "unit_index": 29,
+      "text_sha256": "13819a6beba07cd6a914d9ce62de9cc2951ac966c062efc0753c974b3141c3ec",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Squared-logarithmic-randomized-k-server-on-arbitrary-metrics-September-24-2026",
+      "unit_index": 3,
+      "text_sha256": "66c2c88bcf3824fd368c389754e0619328ae2509316a35f722034f84932b197c",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Squarefree-values-of-quartics-and-power-free-values-of-polynomials-September-24-2026",
+      "unit_index": 4,
+      "text_sha256": "19dd3bf4bee80bc020b9a2eba5f25ca382de9fb2eebfd1e1ce81a53efab2d844",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Tangent-flow-uniqueness-2026-09-24",
+      "unit_index": 4,
+      "text_sha256": "542f961c6c779c4c7bdc9fcf2964e1b2a2c2e29a098bb285a67db38eced06542",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "The-Quasi-Riemann-Hypothesis-October-5-2026",
+      "unit_index": 2,
+      "text_sha256": "1f37ba2722420c65365043e9294f44784ff6071fea586999472337e18a5e0611",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "The-Reconstruction-Threshold-for-the-Ferromagnetic-Four-State-Potts-Model-October-5-2026",
+      "unit_index": 16,
+      "text_sha256": "2f1e1c858d19f665a73551d82e5e62228a1ea20690f227f860c0e1e283f216bc",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "The-Reconstruction-Threshold-for-the-Ferromagnetic-Four-State-Potts-Model-October-5-2026",
+      "unit_index": 17,
+      "text_sha256": "9469147719286e57b0b5c44c2e32c866345d3f0ce42a85ecba665c236106a425",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "The-exact-reconstruction-threshold-for-the-three-state-symmetric-channel-September-25-2026",
+      "unit_index": 32,
+      "text_sha256": "8e5829eed149f72f97510812b4031f5dab837ba321a88bac7b7e40ccc97fc9ee",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "The-exact-reconstruction-threshold-for-the-three-state-symmetric-channel-September-25-2026",
+      "unit_index": 33,
+      "text_sha256": "009137cdb74c64a39ebd2413e82bf86dee58c1db67257a48363fa6a44c73b816",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "The-spacetime-Penrose-inequality-with-charge-and-original-data-rigidity-October-5-2026",
+      "unit_index": 3,
+      "text_sha256": "dcb35b2f2d685711eca422e5c0a7875d9e1f1e1cb826c8452ba8a1ccfd8236e8",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "The-weak-inhomogeneous-Duffin-Schaeffer-conjecture-September-25-2026",
+      "unit_index": 4,
+      "text_sha256": "5351420887e356f8d025d64d9d4874837bc3a2c82239dbebd4395f29dd0eff83",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Thomason-Model-Structures-in-Every-Strict-Higher-Dimension-September-25-2026",
+      "unit_index": 3,
+      "text_sha256": "792e177d8bd43b2139c8046f59dfaf2dca1c5e604ab6efa3e2d2c9fcda627c59",
+      "category": "navigation_only",
+      "reason": "Section-by-section navigation without independent definitions, assumptions, or mathematical reasoning."
+    },
+    {
+      "manuscript_id": "Universal-Tensor-Squares-for-Symmetric-Groups-September-24-2026",
+      "unit_index": 24,
+      "text_sha256": "1b082ab7fd25632426e7cc6349bbfa7d7eb65b7ca0ef53b9951e56b89ee27037",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    },
+    {
+      "manuscript_id": "Universal-Tensor-Squares-for-Symmetric-Groups-September-24-2026",
+      "unit_index": 25,
+      "text_sha256": "ddd1e520c509e9b934a516cd1ee86f3b1f430cd9803b2fdf20650cdba7051145",
+      "category": "unexpanded_external_listing",
+      "reason": "Verifier/data listing wrapper whose required external program or data is not supplied by the native TeX reader."
+    }
+  ]
+}

@@ -14,7 +14,7 @@ def generate(source, context, params):
                           validator=lambda result: check_result(source, result, params))
     # Custom methods control their student input, including any necessary context.
     for item in result["candidates"]:
-        item["instruction"] = ("Source excerpt:\n\n" + source.context_text(item["evidence"]) +
+        item["instruction"] = ("Source excerpt:\n\n" + source.student_context(item["evidence"]) +
                                "\n\nTask:\n" + item["instruction"])
     return result
 

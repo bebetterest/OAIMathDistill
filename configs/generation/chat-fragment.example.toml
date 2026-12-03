@@ -11,11 +11,13 @@ kind = "chat"
 base_url = "https://api.deepseek.com"
 model = "deepseek-flash"
 api_key_env = "DEEPSEEK_API_KEY"
-env_file = ".env"
+# Bypass application HTTP proxies; OS VPN/TUN routing still applies.
+proxy_mode = "direct"
 timeout = 600
 # Includes provider thinking and the final JSON; increase if a response is truncated.
 max_tokens = 32768
 json_mode = true
+stream = true
 
 [backends.deepseek.extra]
 thinking = {type = "enabled"}

@@ -1,0 +1,63 @@
+# OpenAI Batch API example with one retained unit and all six methods.
+# Edit the model and unit window before submitting.
+project_root = "../.."
+source_root = "math"
+
+[backends.openai]
+kind = "chat"
+base_url = "https://api.openai.com/v1"
+model = "gpt-6.1-terra"
+api_key_env = "OPENAI_API_KEY"
+token_field = "max_completion_tokens"
+max_tokens = 32768
+stream = false
+timeout = 120
+
+[backends.openai.extra]
+store = false
+reasoning_effort = "medium"
+
+[generation]
+backend = "openai"
+
+[[sources]]
+id = "papers"
+mode = "fragment"
+manifest = "configs/sources/native-manuscripts.json"
+unit = "subsection"
+unit_policy = "configs/sources/native-unit-exclusions.json"
+context = "section_intro"
+context_max_chars = 8000
+repository_url = "https://github.com/openai/math"
+# Apply curated exclusions before this window and method expansion.
+# The API receives the selected unit and supporting context, without file/search tools.
+# Context alternatives: "paper_intro" or "none". Full introductions are never summarized or clipped.
+# Offset is zero-based; indices in metadata are 1-based.
+offset = 0
+limit = 1
+# Optional character guard; oversized units raise an error instead of being clipped.
+# max_chars = 40000
+
+[[methods]]
+name = "local_proof"
+params = {count = 1}
+
+[[methods]]
+name = "proof_completion"
+params = {count = 1}
+
+[[methods]]
+name = "proof_repair"
+params = {count = 1}
+
+[[methods]]
+name = "reading"
+params = {count = 1, form = "qa", student_context = "unit"}
+
+[[methods]]
+name = "reflection"
+params = {count = 1, student_context = "unit"}
+
+[[methods]]
+name = "exploration"
+params = {count = 1, student_context = "unit"}

@@ -16,6 +16,20 @@ class SourceExtractionTests(unittest.TestCase):
         text = "**351. Integral fillings.**\n&emsp;[CAT(0) spaces](preprints/Sharp-fillings-in-CAT(0)-spaces/paper.pdf)\n"
         self.assertEqual(catalogue_families(text), {"preprints/Sharp-fillings-in-CAT(0)-spaces/paper.pdf": ["351"]})
 
+    def test_catalogue_reads_families_with_inline_anchors(self):
+        text = (
+            '**378. Previous family.**\n[Old](preprints/old/paper.pdf)\n'
+            '<a name="family-379"></a>**379. Tensor geometry.**\n'
+            '[Tensor](preprints/tensor/paper.pdf)\n'
+            '<a name="family-380"></a>**380. Linear programming.**\n'
+            '[LP](preprints/lp/paper.pdf)\n'
+        )
+        self.assertEqual(catalogue_families(text), {
+            "preprints/old/paper.pdf": ["378"],
+            "preprints/tensor/paper.pdf": ["379"],
+            "preprints/lp/paper.pdf": ["380"],
+        })
+
     def test_sources_preserve_unicode_line_endings_and_hash(self):
         data = "% π and α\r\n\\input{sections/proof}\r\n$\\frac{x}{y}$\r\n".encode()
         with tempfile.TemporaryDirectory() as directory:

@@ -320,7 +320,7 @@ class ThinkingIntegrationTests(Fixture):
 
         with http_fixture(reply) as (url, requests), patch.dict(os.environ, {}, clear=True):
             config = self.config(['reading'], two_sources=False)
-            text = config.read_text().replace('kind = "codex"\ncommand = ["codex"]',
+            text = config.read_text().replace('kind = "chat"\nbase_url = "https://models.example.invalid/v1"\nmodel = "fixture"',
                 f'kind = "chat"\nbase_url = "{url}"\nmodel = "deepseek-flash"\napi_key_env = "DEEPSEEK_API_KEY"\nenv_file = ".env"')
             text = text.replace('ranges = [[1, 2]]', 'units = [1]')
             text += '\n[backends.fixture.extra]\nthinking = {type = "enabled"}\nreasoning_effort = "high"\n'
